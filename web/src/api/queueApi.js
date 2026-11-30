@@ -1,39 +1,22 @@
 /* =============================================================================
 queueApi.js — satu-satunya pintu ke data antrean
-=============================================================================
+
 Mulai Minggu 07, tidak ada satu pun komponen yang mengubah data antrean
 sendiri. Semuanya lewat berkas ini, dan berkas ini berpura-pura menjadi
 server: setiap fungsinya mengembalikan Promise, memerlukan waktu, dan dapat
 gagal — tepat seperti pemanggilan jaringan yang akan menggantikannya.
-Perbandingannya dengan API sungguhan pada PRD §30:
-ambilDaftarAntrean() GET /api/queues
-buatAntrean() POST /api/queues
-panggilAntreanBerikutnya() POST /api/queues/next
-selesaikanAntrean(id) POST /api/queues/:id/complete
-Pada Minggu 11 isi setiap fungsi diganti fetch(). Nama, parameter, bentuk
-hasil, dan bentuk galatnya tidak berubah — sehingga useQueue dan seluruh
-komponen tidak perlu disentuh sama sekali. Itulah gunanya lapisan ini:
-satu berkas yang berubah, bukan sepuluh.
-Yang sekarang berperan sebagai "database" adalah localStorage lewat
-storage.js, dan yang berperan sebagai "service" adalah fungsi murni pada
-queue.js — berkas yang pada Minggu 09 pindah ke server hampir apa adanya.
-========================================================================== */
-import { takeQueue, callNext, completeQueue } from "../queue.js";
-import { muatAntrean, simpanAntrean } from "../storage.js";
-/* Jeda buatan. Tanpa ini, keadaan "sedang memuat" lewat begitu cepat sampai
-tidak pernah terlihat — dan yang tidak pernah terlihat tidak pernah teruji.
-Jaringan sungguhan tidak sesopan ini. */
 
-const JEDA_MS = 250;
-/* Ubah menjadi true untuk melihat bagaimana aplikasi berperilaku ketika
-permintaan gagal. Pada Minggu 11 kegagalan datang sendiri — server mati,
-Wi-Fi putus, alamat salah ketik — dan tampilannya harus sudah siap. */
-const SIMULASI_GAGAL = false;
-/* Galat dari API membawa code DAN message, mengikuti bentuk response galat
-pada PRD §31:
-{ "error": { "code": "QUEUE_NOT_FOUND", "message": "..." } }
-code untuk dibaca program, message untuk dibaca manusia. Minggu 11 tinggal
-membacanya dari body response alih-alih dari queue.js. */
+Pada Minggu 11, fungsi-fungsi di sini menggunakan fetch() untuk berkomunikasi
+dengan backend Express. Nama, parameter, bentuk hasil, dan bentuk galat
+dipertahankan agar useQueue dan komponen tidak perlu ikut diubah.
+
+============================================================================= */
+
+const API_URL =
+  import.meta.env.VITE_API_URL ?? "http://localhost:3001/api";
+
+/* Galat dari API membawa code dan message.
+code untuk dibaca program, message untuk dibaca manusia. */
 export class GalatApi extends Error {
   constructor(code, message) {
     super(message);
@@ -41,46 +24,69 @@ export class GalatApi extends Error {
     this.code = code;
   }
 }
-function tunggu() {
-  return new Promise((selesai) => setTimeout(selesai, JEDA_MS));
-}
-/* Kerangka yang sama untuk keempat pemanggilan: menunggu, lalu gagal atau
-mengerjakan. */
-async function permintaan(kerjakan) {
-  await tunggu();
-  if (SIMULASI_GAGAL) {
+
+/* Kerangka untuk seluruh pemanggilan API.
+Network error dan response error dibedakan supaya komponen dapat
+menampilkan pesan yang sesuai. */
+async function permintaan(alamat, opsi = {}) {
+  let response;
+
+  try {
+    response = await fetch(API_URL + alamat, {
+      headers: {
+        "Content-Type": "application/json",
+      },
+      ...opsi,
+    });
+  } catch {
+    /* Galat jaringan: server mati, koneksi putus, atau alamat salah. */
     throw new GalatApi(
       "NETWORK_ERROR",
-      "Tidak dapat menghubungi server antrean.",
+      "Tidak dapat menghubungi server antrean. Periksa koneksi Anda, lalu coba lagi.",
     );
   }
-  return kerjakan();
-}
-/* Menerapkan satu aturan dari queue.js pada data tersimpan, lalu menyimpan
-hasilnya. Penolakan aturan — memanggil ketika tidak ada yang menunggu,
-menyelesaikan antrean yang belum dipanggil — dilemparkan sebagai galat,
-sama seperti response 4xx nanti. */
-function terapkan(aksi) {
-  const hasil = aksi(muatAntrean());
-  if (!hasil.ok) {
-    throw new GalatApi(hasil.code, hasil.message);
+
+  /* 204 No Content tidak memiliki body untuk dibaca. */
+  const isi =
+    response.status === 204
+      ? null
+      : await response.json().catch(() => null);
+
+  if (!response.ok) {
+    /* Body galat diperiksa karena response dari server atau gateway
+    tidak selalu berbentuk JSON sesuai PRD. */
+    throw new GalatApi(
+      isi?.error?.code ?? "UNKNOWN_ERROR",
+      isi?.error?.message ?? `Permintaan gagal (${response.status}).`,
+    );
   }
-  simpanAntrean(hasil.state);
-  return hasil.queue;
+
+  /* Response sukses dibungkus envelope data oleh API. */
+  return isi?.data;
 }
-/* GET /api/queues — seluruh antrean hari ini, urut dari yang terawal. */
+
+/* GET /api/queues — seluruh antrean hari ini. */
 export function ambilDaftarAntrean() {
-  return permintaan(() => muatAntrean().queues);
+  return permintaan("/queues");
 }
-/* POST /api/queues — membuat satu nomor baru dan mengembalikannya (FR-02). */
+
+/* POST /api/queues — membuat nomor antrean baru. */
 export function buatAntrean() {
-  return permintaan(() => terapkan((data) => takeQueue(data)));
+  return permintaan("/queues", {
+    method: "POST",
+  });
 }
-/* POST /api/queues/next — memanggil antrean WAITING tertua (FR-06). */
+
+/* POST /api/queues/next — memanggil antrean WAITING tertua. */
 export function panggilAntreanBerikutnya() {
-  return permintaan(() => terapkan((data) => callNext(data)));
+  return permintaan("/queues/next", {
+    method: "POST",
+  });
 }
-/* POST /api/queues/:id/complete — menandai satu antrean selesai (FR-07). */
+
+/* POST /api/queues/:id/complete — menyelesaikan antrean. */
 export function selesaikanAntrean(id) {
-  return permintaan(() => terapkan((data) => completeQueue(data, id)));
+  return permintaan(`/queues/${id}/complete`, {
+    method: "POST",
+  });
 }
