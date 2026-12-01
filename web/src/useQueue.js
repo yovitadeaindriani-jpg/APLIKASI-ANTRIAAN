@@ -1,93 +1,116 @@
-
 import { useState, useEffect, useCallback } from "react";
+
 import {
-  emptyState,
-  takeQueue,
-  callNext,
-  completeQueue,
-} from "./queue.js";
+  ambilDaftarAntrean,
+  buatAntrean,
+  panggilAntreanBerikutnya as apiPanggilBerikutnya,
+  selesaikanAntrean as apiSelesaikan,
+} from "./api/queueApi.js";
+
 import {
-  muatAntrean,
-  simpanAntrean,
   muatNomorSaya,
   simpanNomorSaya,
 } from "./storage.js";
 
 export function useQueue() {
-  const [state, setState] = useState(() => {
-    const data = muatAntrean();
-    return data ?? emptyState();
-  });
+  const [antrean, setAntrean] = useState([]);
+  const [status, setStatus] = useState("memuat");
+  const [galat, setGalat] = useState(null);
 
   const [nomorSaya, setNomorSaya] = useState(() => muatNomorSaya());
   const [pesan, setPesan] = useState("");
   const [sibuk, setSibuk] = useState(false);
 
-  useEffect(() => {
-    simpanAntrean(state);
-  }, [state]);
+  // Mengambil data antrean langsung dari backend API.
+  const muatUlang = useCallback(async () => {
+    setStatus("memuat");
+    setGalat(null);
 
-  const jalankan = useCallback(
-    async (aksi) => {
-      setSibuk(true);
-      setPesan("");
+    try {
+      const data = await ambilDaftarAntrean();
 
-      let hasil = null;
+      setAntrean(data ?? []);
+      setStatus("siap");
 
-      try {
-        hasil = aksi(state);
+      return data;
+    } catch (kesalahan) {
+      setGalat(kesalahan);
+      setStatus("galat");
 
-        if (!hasil.ok) {
-          setPesan(hasil.message);
-          return null;
-        }
-
-        setState(hasil.state);
-      } catch (galat) {
-        setPesan(galat.message);
-        return null;
-      } finally {
-        setSibuk(false);
-      }
-
-      return hasil;
-    },
-    [state],
-  );
-
-  const ambilNomor = useCallback(async () => {
-    const dibuat = await jalankan(takeQueue);
-
-    if (!dibuat) return;
-
-    setNomorSaya(dibuat.queue.id);
-    simpanNomorSaya(dibuat.queue.id);
-  }, [jalankan]);
-
-  const panggilBerikutnya = useCallback(async () => {
-    await jalankan(callNext);
-  }, [jalankan]);
-
-  const selesaikan = useCallback(async (id) => {
-    await jalankan((data) => completeQueue(data, id));
-  }, [jalankan]);
-
-  const muatUlang = useCallback(() => {
-    const data = muatAntrean();
-
-    setState(data ?? emptyState());
-    setNomorSaya(muatNomorSaya());
-    setPesan("");
+      return null;
+    }
   }, []);
 
+  // Memuat data saat halaman pertama kali dibuka.
+  useEffect(() => {
+    muatUlang();
+  }, [muatUlang]);
+
+  // Mengambil nomor antrean baru dari server.
+  const ambilNomor = useCallback(async () => {
+    setSibuk(true);
+    setPesan("");
+
+    try {
+      const dibuat = await buatAntrean();
+
+      setNomorSaya(dibuat.id);
+      simpanNomorSaya(dibuat.id);
+
+      await muatUlang();
+
+      return dibuat;
+    } catch (kesalahan) {
+      setPesan(kesalahan.message);
+
+      return null;
+    } finally {
+      setSibuk(false);
+    }
+  }, [muatUlang]);
+
+  // Memanggil antrean berikutnya melalui backend.
+  const panggilBerikutnya = useCallback(async () => {
+    setSibuk(true);
+    setPesan("");
+
+    try {
+      await apiPanggilBerikutnya();
+
+      await muatUlang();
+    } catch (kesalahan) {
+      setPesan(kesalahan.message);
+    } finally {
+      setSibuk(false);
+    }
+  }, [muatUlang]);
+
+  // Menyelesaikan antrean berdasarkan ID.
+  const selesaikan = useCallback(async (id) => {
+    setSibuk(true);
+    setPesan("");
+
+    try {
+      await apiSelesaikan(id);
+
+      await muatUlang();
+    } catch (kesalahan) {
+      setPesan(kesalahan.message);
+    } finally {
+      setSibuk(false);
+    }
+  }, [muatUlang]);
+
   return {
-    status: "siap",
-    antrean: state.queues,
-    galat: null,
+    status,
+    antrean,
+    galat,
+
     nomorSaya:
       nomorSaya === null
         ? null
-        : state.queues.find((queue) => queue.id === nomorSaya) ?? null,
+        : antrean.find((queue) => queue.id === nomorSaya) ?? null,
+
     pesan,
     sibuk,
     muatUlang,

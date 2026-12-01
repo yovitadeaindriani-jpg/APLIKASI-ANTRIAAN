@@ -1,6 +1,7 @@
 /* =============================================================================
 AdminDashboardPage — Dashboard Petugas (/admin/dashboard)
-========================================================================== */
+============================================================================= */
+
 import { currentCalled, nextInLine, summary } from "../queue.js";
 import Layout from "../components/Layout.jsx";
 import DataState from "../components/DataState.jsx";
@@ -17,25 +18,36 @@ export default function AdminDashboardPage({
   onSelesaikan,
   onMuatUlang,
 }) {
-  const state = { queues: antrean ?? [] };
+  // Pastikan data antrean selalu berbentuk Array.
+  // API dapat mengirim data langsung atau melalui properti data.
+  const queues = Array.isArray(antrean)
+    ? antrean
+    : Array.isArray(antrean?.data)
+      ? antrean.data
+      : [];
 
   return (
     <Layout
       judul="Dashboard Petugas"
       petugas
-      catatan="Minggu 07: routing dan lapisan data. Data antrean masih hidup di peramban ini — belum ada API maupun database."
+      catatan="Dashboard pengelolaan antrean QueueApp."
     >
-      <DataState status={status} galat={galat} onCobaLagi={onMuatUlang}>
+      <DataState
+        status={status}
+        galat={galat}
+        onCobaLagi={onMuatUlang}
+      >
         <AdminPreview
-          ringkasan={summary(state)}
-          dipanggil={currentCalled(state)}
-          berikutnya={nextInLine(state)}
+          ringkasan={summary(queues)}
+          dipanggil={currentCalled(queues)}
+          berikutnya={nextInLine(queues)}
           pesan={pesan}
           sibuk={sibuk}
           onPanggil={onPanggil}
         />
+
         <QueueTable
-          antrean={antrean}
+          antrean={queues}
           sibuk={sibuk}
           onSelesaikan={onSelesaikan}
         />

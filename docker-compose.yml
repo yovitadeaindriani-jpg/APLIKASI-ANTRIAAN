@@ -40,7 +40,6 @@
   # --------------------------------------------------------------------------
   # Backend Express
   # --------------------------------------------------------------------------
-
   server:
     image: node:20-alpine
     container_name: queueapp-server
@@ -62,14 +61,16 @@
              { npm ci --no-audit --no-fund && cp package-lock.json node_modules/.terpasang; };
              npm run dev"
     depends_on:
-      - mysql:
-        condition: service_healthy
+    - mysql 
     volumes:
       - ./server:/app
       - /app/node_modules
     networks:
       - queueapp
 
+  # --------------------------------------------------------------------------
+  # Frontend
+  # --------------------------------------------------------------------------
   web:
     image: node:20-bookworm-slim
     container_name: queueapp-web

@@ -1,68 +1,31 @@
-﻿
-import { STATUS, emptyState } from "./queue.js";
-
-export const KUNCI_ANTREAN = "queueapp.antrean.v2";
+﻿/* Kunci diberi akhiran versi. Bentuknya tidak berubah sejak Minggu 07, jadi
+v2 dipertahankan: nomor yang sudah dipegang pengunjung tetap dikenali
+setelah aplikasi disambungkan ke API. */
 export const KUNCI_NOMOR_SAYA = "queueapp.nomor-saya.v2";
 
-function bentuknyaBenar(data) {
-  return (
-    data !== null &&
-    typeof data === "object" &&
-    Number.isInteger(data.lastNumber) &&
-    Array.isArray(data.queues) &&
-    data.queues.every(
-      (queue) =>
-        Number.isInteger(queue.id) &&
-        typeof queue.queueNumber === "string" &&
-        Object.hasOwn(STATUS, queue.status)
-    )
-  );
-}
-
-export function muatAntrean() {
-  try {
-    const teks = localStorage.getItem(KUNCI_ANTREAN);
-
-    if (!teks) return emptyState();
-
-    const data = JSON.parse(teks);
-
-    if (!bentuknyaBenar(data)) return emptyState();
-
-    return data;
-  } catch {
-    return emptyState();
-  }
-}
-
-export function simpanAntrean(state) {
-  try {
-    localStorage.setItem(KUNCI_ANTREAN, JSON.stringify(state));
-  } catch {
-    // Penyimpanan gagal, aplikasi tetap berjalan.
-  }
-}
-
+/* Mengambil id antrean milik pengunjung dari localStorage.
+Nilainya berupa id database, bukan seluruh data antrean. */
 export function muatNomorSaya() {
   try {
-    const teks = localStorage.getItem(KUNCI_NOMOR_SAYA);
+    const angka = Number(localStorage.getItem(KUNCI_NOMOR_SAYA));
 
-    if (!teks) return null;
-
-    return JSON.parse(teks);
+    return Number.isInteger(angka) && angka > 0 ? angka : null;
   } catch {
+    /* Dapat gagal pada mode penyamaran atau ketika penyimpanan diblokir. */
     return null;
   }
 }
 
-export function simpanNomorSaya(nomor) {
+/* Menyimpan id antrean milik pengunjung.
+Jika null, data nomor antrean yang tersimpan dihapus. */
+export function simpanNomorSaya(id) {
   try {
-    if (nomor == null) {
+    if (id == null) {
       localStorage.removeItem(KUNCI_NOMOR_SAYA);
     } else {
-      localStorage.setItem(KUNCI_NOMOR_SAYA, JSON.stringify(nomor));
+      localStorage.setItem(KUNCI_NOMOR_SAYA, String(id));
     }
   } catch {
-    // Penyimpanan gagal, aplikasi tetap berjalan.
+    /* Penyimpanan gagal, aplikasi tetap berjalan. */
   }
 }

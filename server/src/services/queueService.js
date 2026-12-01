@@ -1,4 +1,4 @@
-import { getConnection } from "../config/database.js";
+import { getConnection, getPool } from "../config/database.js";
 
 /* Status yang sah, sesuai FR-03. Nilainya sama dengan ENUM pada
 database/schema.sql dan dengan yang dipakai web client. */
@@ -125,4 +125,36 @@ export async function deleteQueue(id) {
   const db = getConnection();
   const [hasil] = await db.execute("DELETE FROM queues WHERE id = ?", [id]);
   return hasil.affectedRows > 0;
+}
+export async function callNext() {
+  const db = getPool();
+  const [sedangDipanggil] = await db.execute(
+    `SELECT ${KOLOM} FROM queues WHERE status = ? LIMIT 1`,
+    [STATUS.CALLED],
+  );
+  if (sedangDipanggil.length > 0) {
+    return ditolak(
+      "QUEUE_ALREADY_CALLED",
+      `Antrean ${sedangDipanggil[0].queueNumber} masih dipanggil. Selesaikan lebih dulu.`,
+    );
+  }
+  const [berikutnya] = await db.execute(
+    `SELECT ${KOLOM} FROM queues WHERE status = ? ORDER BY created_at ASC LIMIT 1`,
+    [STATUS.WAITING],
+  );
+  if (berikutnya.length === 0) {
+    return ditolak("NO_WAITING_QUEUE", "Tidak ada antrean yang menunggu.");
+  }
+  return updateQueueStatus(berikutnya[0].id, STATUS.CALLED);
+}
+/* FR-07 — menandai antrean selesai. CALLED → COMPLETED, selain itu ditolak. */
+export async function completeQueue(id) {
+  return updateQueueStatus(id, STATUS.COMPLETED);
+}
+function ditolak(code, message) {
+  return {
+    ok: false,
+    code,
+    message,
+  };
 }

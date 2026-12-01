@@ -17,9 +17,10 @@ export default function AdminLoginPage() {
   const navigasi = useNavigate();
   return (
     <Layout
-      judul="Masuk sebagai Petugas"
-      catatan="Minggu 08: form ini memeriksa kelengkapan isian, tetapi belum memeriksa kredensial
-      sama sekali. Autentikasi sungguhan ditambahkan pada Minggu 13."
+      judul="Dashboard Petugas"
+      petugas
+      catatan="Minggu 11: setiap aksi dikirim ke API, dan aturannya dijaga server — penolakan yang
+      muncul di sini datang dari sana, bukan dari halaman ini."
     >
       <AdminLogin onMasuk={() => navigasi("/admin/dashboard")} />
       <section aria-labelledby="judul-kesalahan">

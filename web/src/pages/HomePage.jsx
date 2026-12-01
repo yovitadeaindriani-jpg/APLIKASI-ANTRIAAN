@@ -11,21 +11,21 @@ export default function HomePage({
   nomorSaya,
   onMuatUlang,
 }) {
-  const state = {
-    queues: antrean ?? [],
-  };
+  const state = antrean ?? [];
 
   return (
     <Layout
       judul="Antrean Saat Ini"
-      catatan="Minggu 08: checkpoint Web MVP. Seluruh alur antrean berjalan, tetapi datanya masih
-      hidup di peramban ini — belum ada API maupun database."
+      catatan="Minggu 11: daftar ini datang dari API dan tersimpan di MySQL. Buka halaman yang sama di peramban lain — isinya sama persis."
     >
       {status === "memuat" ? (
         <p>Memuat data antrean...</p>
       ) : status === "galat" ? (
         <section>
-          <p role="alert">{galat?.message ?? "Data antrean gagal dimuat."}</p>
+          <p role="alert">
+            {galat?.message ?? "Data antrean gagal dimuat."}
+          </p>
+
           <button type="button" onClick={onMuatUlang}>
             Coba Lagi
           </button>
@@ -36,6 +36,7 @@ export default function HomePage({
             dipanggil={currentCalled(state)}
             menunggu={waitingQueues(state)}
           />
+
           <QueueStatus antrean={nomorSaya} tautanAmbil />
         </>
       )}
