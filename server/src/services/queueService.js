@@ -1,4 +1,4 @@
-import { getConnection } from "../config/database.js";
+import { getConnection, getPool } from "../config/database.js";
 
 /* Status yang sah, sesuai FR-03. Nilainya sama dengan ENUM pada
 database/schema.sql dan dengan yang dipakai web client. */
@@ -150,4 +150,11 @@ export async function callNext() {
 /* FR-07 — menandai antrean selesai. CALLED → COMPLETED, selain itu ditolak. */
 export async function completeQueue(id) {
   return updateQueueStatus(id, STATUS.COMPLETED);
+}
+function ditolak(code, message) {
+  return {
+    ok: false,
+    code,
+    message,
+  };
 }

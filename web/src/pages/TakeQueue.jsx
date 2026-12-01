@@ -12,12 +12,10 @@ export default function TakeQueuePage({
   onAmbil,
   onMuatUlang,
 }) {
-  const state = {
-    queues: antrean ?? [],
-  };
+  const state = antrean ?? [];
 
-  const dipanggil = currentCalled(state);
-  const menunggu = waitingQueues(state);
+const dipanggil = currentCalled(state);
+const menunggu = waitingQueues(state);
 
   return (
     <Layout
