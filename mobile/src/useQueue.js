@@ -16,13 +16,14 @@ export function PenyediaAntrean({ children }) {
   );
 }
 export function useQueue() {
-  const nilai = useContext(KonteksAntrean);
-  if (!nilai) {
+  const context = useContext(QueueContext);
+
+  if (!context) {
     throw new Error("useQueue harus dipakai di dalam <PenyediaAntrean>.");
   }
-  return nilai;
-}
 
+  return context;
+}
 function useNilaiAntrean() {
   const [muatan, setMuatan] = useState({
     status: "memuat",
