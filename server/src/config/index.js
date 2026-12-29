@@ -12,7 +12,7 @@ banyak detail galat yang boleh ikut terkirim ke klien. */
 pemetaannya di host — urusan docker-compose.yml, bukan urusan server. */
   port: angka(process.env.PORT, 3000),
   webOrigins: Object.freeze(
-    (process.env.WEB_ORIGIN || "http://localhost:5173")
+    (process.env.WEB_ORIGIN || 'http://localhost:5173')
       .split(",")
       .map((asal) => asal.trim())
       .filter(Boolean),
